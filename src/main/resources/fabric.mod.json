@@ -3,7 +3,7 @@
 	"id": "capecanvas",
 	"version": "${version}",
 	"name": "CapeCanvas",
-	"description": "A client-side fabric mod where you put ur own cape design. Download capes from the internet.",
+	"description": "A client-side fabric mod that lets u wear any image u want as your cape. Download capes/images from the internet.",
 	"authors": [
 		"Shuuphe"
 	],

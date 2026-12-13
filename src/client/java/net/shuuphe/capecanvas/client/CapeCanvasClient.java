@@ -2,6 +2,7 @@ package net.shuuphe.capecanvas.client;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -30,6 +31,7 @@ public class CapeCanvasClient implements ClientModInitializer {
     public void onInitializeClient() {
         CapeStorage.init();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> CapeManager.reload());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> CapeManager.tick());
         ScreenEvents.AFTER_INIT.register(CapeCanvasClient::onScreenInit);
     }
 

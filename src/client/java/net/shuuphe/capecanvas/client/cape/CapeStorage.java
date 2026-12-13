@@ -96,6 +96,18 @@ public final class CapeStorage {
         return Files.isRegularFile(file) ? file : null;
     }
 
+    public static boolean delete(Path file) {
+        if (!file.toAbsolutePath().normalize().startsWith(CAPES.toAbsolutePath().normalize())) {
+            return false;
+        }
+        try {
+            return Files.deleteIfExists(file);
+        } catch (IOException e) {
+            CapeCanvasClient.LOGGER.error("Couldn't delete {}", file, e);
+            return false;
+        }
+    }
+
     public static Path importCape(Path source) throws IOException {
         Path normalized = source.toAbsolutePath().normalize();
         if (normalized.startsWith(CAPES.toAbsolutePath().normalize())) {

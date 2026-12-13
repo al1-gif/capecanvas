@@ -45,6 +45,10 @@ public class CapeSelectScreen extends Screen {
     private static final int THUMB_GAP = 3;
     private static final int GRID_PAD = 5;
     private static final int SCROLLBAR_W = 6;
+    private static final String MENU_TEXT = "Delete Cape";
+    private static final int MENU_H = 18;
+    private static final int MENU_BG = 0xFF303030;
+    private static final int MENU_BG_HOVER = 0xFF5A5A5A;
     private final Screen parent;
     private int index = -1; // -1 means none
     private Path current;
@@ -54,6 +58,8 @@ public class CapeSelectScreen extends Screen {
     private long stamp;
     private int tickCount;
     private Button equipButton;
+    private Path menuFile;
+    private int menuX, menuY;
     private boolean draggingScrollbar = false;
     private boolean draggingModel = false;
     private float spin = 0.0F;
@@ -71,6 +77,7 @@ public class CapeSelectScreen extends Screen {
 
     @Override
     protected void init() {
+        CapeManager.setThumbsAnimating(true);
         reloadCapes(current != null ? current : CapeStorage.getSelectedFile());
 
         if (skinLookup == null) {
@@ -103,20 +110,29 @@ public class CapeSelectScreen extends Screen {
     }
 
     private void reloadCapes(Path keep) {
+        menuFile = null;
         CapeManager.reloadPreviews();
         stamp = CapeStorage.stamp();
         index = keep == null ? -1 : CapeManager.indexOf(keep);
+    }
+
+    private int modelHalfWidth() {
+        int modelHeight = equipY - 6 - (BAR + 20);
+        return Math.max(70, Math.round(modelHeight * 0.44F * 0.8F));
+    }
+
+    private void showPreview(Path file) {
+        int modelHeight = equipY - 6 - (BAR + 20);
+
+        double capeWidthOnScreen = modelHeight * 0.44 * 0.586 * this.minecraft.getWindow().getGuiScale();
+        CapeManager.setModelPreview(file, Math.max(1, (int) Math.ceil(capeWidthOnScreen / 10.0)));
     }
 
     private void setIndex(int newIndex) {
         index = newIndex >= 0 && newIndex < CapeManager.count() ? newIndex : -1;
         current = CapeManager.getFile(index);
 
-        int modelHeight = equipY - 6 - (BAR + 20);
-
-        // texture scale so the cape on the model isn't blurry at the current gui scale
-        double capeWidthOnScreen = modelHeight * 0.44 * 0.586 * this.minecraft.getWindow().getGuiScale();
-        CapeManager.setModelPreview(current, Math.max(1, (int) Math.ceil(capeWidthOnScreen / 10.0)));
+        showPreview(current);
 
         if (index >= 0) {
             int row = index / cols;
@@ -135,12 +151,45 @@ public class CapeSelectScreen extends Screen {
     }
 
     private void scroll(int direction) {
+        menuFile = null;
         rowOffset = Math.max(0, Math.min(rowOffset + direction, maxRowOffset()));
     }
 
     private boolean isEquipped(int capeIndex) {
         Path file = CapeManager.getFile(capeIndex);
         return file != null && file.equals(CapeStorage.getSelectedFile());
+    }
+
+    private void deleteCape(Path file) {
+        boolean wasEquipped = file.equals(CapeStorage.getSelectedFile());
+        if (!CapeStorage.delete(file)) {
+            return;
+        }
+        if (wasEquipped) {
+            CapeStorage.setSelectedName("");
+            CapeManager.reload();
+        }
+        reloadCapes(file.equals(current) ? null : current);
+        rowOffset = Math.min(rowOffset, maxRowOffset());
+        setIndex(index);
+    }
+
+    private int menuWidth() {
+        return this.font.width(MENU_TEXT) + 16;
+    }
+
+    private boolean inMenu(double x, double y) {
+        return x >= menuX && x < menuX + menuWidth() && y >= menuY && y < menuY + MENU_H;
+    }
+
+    private void drawMenu(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (menuFile == null) {
+            return;
+        }
+        int w = menuWidth();
+        graphics.fill(menuX - 1, menuY - 1, menuX + w + 1, menuY + MENU_H + 1, 0xFF000000);
+        graphics.fill(menuX, menuY, menuX + w, menuY + MENU_H, inMenu(mouseX, mouseY) ? MENU_BG_HOVER : MENU_BG);
+        graphics.centeredText(this.font, MENU_TEXT, menuX + w / 2, menuY + (MENU_H - 8) / 2, WHITE);
     }
 
     private void toggleEquip() {
@@ -150,6 +199,7 @@ public class CapeSelectScreen extends Screen {
         }
         CapeStorage.setSelectedName(isEquipped(index) ? "" : file.getFileName().toString());
         CapeManager.reload();
+        showPreview(isEquipped(index) ? file : null);
         updateButtons();
     }
 
@@ -160,7 +210,29 @@ public class CapeSelectScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // an open menu gets the click first, any click closes it
+        if (menuFile != null) {
+            Path target = menuFile;
+            menuFile = null;
+            if (inMenu(event.x(), event.y())) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    deleteCape(target);
+                }
+                return true;
+            }
+        }
         if (super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            int cape = capeAt(event.x(), event.y());
+            if (cape < 0) {
+                return false;
+            }
+            menuFile = CapeManager.getFile(cape);
+            menuX = Math.min((int) event.x(), this.width - menuWidth() - 2);
+            menuY = Math.min((int) event.y(), this.height - MENU_H - 2);
             return true;
         }
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
@@ -171,7 +243,7 @@ public class CapeSelectScreen extends Screen {
             scrollTo(event.y());
             return true;
         }
-        if (Math.abs(event.x() - this.width / 2.0) < 70 && event.y() > BAR && event.y() < equipY) {
+        if (Math.abs(event.x() - this.width / 2.0) < modelHalfWidth() && event.y() > BAR && event.y() < equipY) {
             draggingModel = true;
             return true;
         }
@@ -308,12 +380,14 @@ public class CapeSelectScreen extends Screen {
         graphics.centeredText(this.font, "drag and drop", dropCx, dropCy - 12, WHITE);
         graphics.centeredText(this.font, "png, jpg, jpeg, gif and bmp file here", dropCx, dropCy + 3, WHITE);
 
-        drawPlayer(graphics, cx - 70, BAR + 20, cx + 70, equipY - 6, mouseX, mouseY, delta);
+        int halfW = modelHalfWidth();
+        drawPlayer(graphics, cx - halfW, BAR + 20, cx + halfW, equipY - 6, mouseX, mouseY, delta);
 
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         drawGrid(graphics);
         drawScrollbar(graphics);
+        drawMenu(graphics, mouseX, mouseY);
     }
 
     private void drawGrid(GuiGraphicsExtractor graphics) {
@@ -407,7 +481,18 @@ public class CapeSelectScreen extends Screen {
     }
 
     @Override
+    public void removed() {
+        CapeManager.setThumbsAnimating(false);
+        CapeManager.clearModelPreview();
+        super.removed();
+    }
+
+    @Override
     public void onClose() {
+        if (menuFile != null) {
+            menuFile = null;
+            return;
+        }
         this.minecraft.gui.setScreen(parent);
     }
 }

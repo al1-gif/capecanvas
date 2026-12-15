@@ -19,5 +19,5 @@ Go to **Options > Skin Customization > Select Cape**.
 ## Capes stores here:
 
 ```
-config/cavecanvas/capes/
+config/capecanvas/capes/
 ```

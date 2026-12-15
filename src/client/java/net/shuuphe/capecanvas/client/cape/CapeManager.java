@@ -12,9 +12,15 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 // loads cape pictures into textures: the equipped cape, the grid thumbnails and the cape on the model preview
 public final class CapeManager {
@@ -30,7 +36,6 @@ public final class CapeManager {
     private static final int THUMB_H = 96;
     private static final String PLACEHOLDER = "/assets/capecanvas/textures/capecanvas_temp.png";
     private static final Identifier MODEL_ID = Identifier.fromNamespaceAndPath("capecanvas", "cape/model_preview");
-    private static final List<Identifier> previewIds = new ArrayList<>();
     private static List<Path> files = List.of();
     private static List<Preview> previews = List.of();
     private static Preview modelPreview = null;
@@ -38,9 +43,13 @@ public final class CapeManager {
     private static boolean active = false;
     private static CapeAnimation equippedAnim = null;
     private static CapeAnimation previewAnim = null;
-    private static final List<CapeAnimation> thumbAnims = new ArrayList<>();
     private static boolean thumbsAnimating = false;
-    private static long previewStamp = Long.MIN_VALUE;
+
+    private record Thumb(long modified, Preview preview, CapeAnimation anim) {
+    }
+
+    private static final Map<Path, Thumb> thumbs = new HashMap<>();
+    private static int nextThumbId = 0;
 
     private record Loaded(int width, int height, CapeAnimation anim) {
     }
@@ -64,8 +73,10 @@ public final class CapeManager {
             previewAnim.tick();
         }
         if (thumbsAnimating) {
-            for (CapeAnimation anim : thumbAnims) {
-                anim.tick();
+            for (Thumb thumb : thumbs.values()) {
+                if (thumb.anim() != null) {
+                    thumb.anim().tick();
+                }
             }
         }
     }
@@ -117,48 +128,73 @@ public final class CapeManager {
         return index >= 0 && index < previews.size() ? previews.get(index) : null;
     }
 
+    // rescanw the capes and makes a thumbnail for each file reusing the ones already loaded unless the file is changed or new
     public static void reloadPreviews() {
-        long stamp = CapeStorage.stamp();
-        if (stamp == previewStamp && !previews.isEmpty()) {
-            files = CapeStorage.list();
-            return;
-        }
-        previewStamp = stamp;
-
         Minecraft mc = Minecraft.getInstance();
-        for (Identifier id : previewIds) {
-            mc.getTextureManager().release(id);
-        }
-        previewIds.clear();
-        for (CapeAnimation anim : thumbAnims) {
-            anim.close();
-        }
-        thumbAnims.clear();
-
         files = CapeStorage.list();
-        List<Preview> loaded = new ArrayList<>();
-        for (int i = 0; i < files.size(); i++) {
-            Path file = files.get(i);
-            Identifier id = Identifier.fromNamespaceAndPath("capecanvas", "cape/preview_" + i);
-            try {
-                loaded.add(registerThumb(mc, id, file));
-                previewIds.add(id);
-            } catch (IOException | RuntimeException e) {
-                CapeCanvasClient.LOGGER.warn("Couldn't load cape {}", file, e);
-                loaded.add(null);
+
+        Set<Path> present = new HashSet<>(files);
+        Iterator<Map.Entry<Path, Thumb>> it = thumbs.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Path, Thumb> entry = it.next();
+            if (!present.contains(entry.getKey())) {
+                freeThumb(mc, entry.getValue());
+                it.remove();
             }
+        }
+
+        List<Preview> loaded = new ArrayList<>();
+        for (Path file : files) {
+            long modified = modifiedTime(file);
+            Thumb thumb = thumbs.get(file);
+            if (thumb != null && thumb.modified() != modified) {
+                freeThumb(mc, thumb);
+                thumb = null;
+            }
+            if (thumb == null) {
+                thumb = loadThumb(mc, file, modified);
+                thumbs.put(file, thumb);
+            }
+            loaded.add(thumb.preview());
         }
         previews = loaded;
     }
 
-    private static Preview registerThumb(Minecraft mc, Identifier id, Path file) throws IOException {
+    private static long modifiedTime(Path file) {
+        try {
+            return Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    private static void freeThumb(Minecraft mc, Thumb thumb) {
+        if (thumb.preview() != null) {
+            mc.getTextureManager().release(thumb.preview().id());
+        }
+        if (thumb.anim() != null) {
+            thumb.anim().close();
+        }
+    }
+
+    private static Thumb loadThumb(Minecraft mc, Path file, long modified) {
+        Identifier id = Identifier.fromNamespaceAndPath("capecanvas", "cape/preview_" + nextThumbId++);
+        try {
+            return registerThumb(mc, id, file, modified);
+        } catch (IOException | RuntimeException e) {
+            CapeCanvasClient.LOGGER.warn("Couldn't load cape {}", file, e);
+            return new Thumb(modified, null, null);
+        }
+    }
+
+    private static Thumb registerThumb(Minecraft mc, Identifier id, Path file, long modified) throws IOException {
         String label = "capecanvas preview " + file.getFileName();
         CapeImage.Animation animation = CapeImage.loadAnimation(file, THUMB_ANIM_SCALE);
         if (animation == null) {
             NativeImage image = toNative(CapeImage.backFace(CapeImage.load(file, THUMB_MAX_SCALE), THUMB_W, THUMB_H));
             Preview preview = new Preview(id, image.getWidth(), image.getHeight());
             mc.getTextureManager().register(id, new DynamicTexture(() -> label, image));
-            return preview;
+            return new Thumb(modified, preview, null);
         }
 
         List<BufferedImage> source = animation.frames();
@@ -170,8 +206,7 @@ public final class CapeManager {
         Preview preview = new Preview(id, first.getWidth(), first.getHeight());
         DynamicTexture texture = new DynamicTexture(() -> label, first);
         mc.getTextureManager().register(id, texture);
-        thumbAnims.add(new CapeAnimation(frames, animation.delaysMs(), texture));
-        return preview;
+        return new Thumb(modified, preview, new CapeAnimation(frames, animation.delaysMs(), texture));
     }
 
     public static Preview getModelPreview() {

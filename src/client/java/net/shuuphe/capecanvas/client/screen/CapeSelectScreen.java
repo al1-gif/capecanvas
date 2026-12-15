@@ -197,10 +197,16 @@ public class CapeSelectScreen extends Screen {
         if (file == null) {
             return;
         }
-        CapeStorage.setSelectedName(isEquipped(index) ? "" : file.getFileName().toString());
+        boolean unequipping = isEquipped(index);
+        CapeStorage.setSelectedName(unequipping ? "" : file.getFileName().toString());
         CapeManager.reload();
-        showPreview(isEquipped(index) ? file : null);
-        updateButtons();
+        //fixed tini tiny issue of the green highlighting even when unequipped
+        if (unequipping) {
+            setIndex(-1);
+        } else {
+            showPreview(file);
+            updateButtons();
+        }
     }
 
     private void updateButtons() {
@@ -333,8 +339,21 @@ public class CapeSelectScreen extends Screen {
                 Minecraft mc = Minecraft.getInstance();
                 mc.execute(() -> {
                     dialogOpen = false;
-                    if (picked != null) {
-                        pickerOwner.onFilesDrop(List.of(Path.of(picked)));
+                    CapeSelectScreen owner = pickerOwner;
+                    pickerOwner = null;
+                    if (picked == null) {
+                        return;
+                    }
+                    Path file = Path.of(picked);
+                    if (owner != null) {
+                        owner.onFilesDrop(List.of(file));
+                        return;
+                    }
+                    // the screen was closed while the picker was open, so just save the file into the folder
+                    try {
+                        CapeStorage.importCape(file);
+                    } catch (IOException | RuntimeException e) {
+                        CapeCanvasClient.LOGGER.warn("Couldn't import {}", file, e);
                     }
                 });
             });
@@ -482,6 +501,9 @@ public class CapeSelectScreen extends Screen {
 
     @Override
     public void removed() {
+        if (pickerOwner == this) {
+            pickerOwner = null;
+        }
         CapeManager.setThumbsAnimating(false);
         CapeManager.clearModelPreview();
         super.removed();

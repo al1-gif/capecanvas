@@ -5,10 +5,12 @@ import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.ClientAsset;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.shuuphe.capecanvas.client.cape.CapeManager;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -23,6 +25,8 @@ abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & ClientAvata
         }
         PlayerSkin skin = state.skin;
         ClientAsset.Texture cape = new ClientAsset.ResourceTexture(CapeManager.getTextureId(), CapeManager.getTextureId());
-        state.skin = new PlayerSkin(skin.body(), cape, skin.elytra(), skin.model(), skin.secure());
+        ClientAsset.Texture elytra = skin.elytra() != null ? skin.elytra()
+                : new ClientAsset.ResourceTexture(Identifier.withDefaultNamespace("entity/equipment/wings/elytra"));
+        state.skin = new PlayerSkin(skin.body(), cape, elytra, skin.model(), skin.secure());
     }
 }

@@ -1,6 +1,6 @@
 package net.shuuphe.capecanvas.client.cape;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import net.shuuphe.capecanvas.client.CapeCanvasClient;
 
 import javax.imageio.ImageIO;
@@ -20,7 +20,7 @@ public final class CapeStorage {
     // image types dis mod accepts. is also said in cape selection screen.
     private static final Set<String> EXTENSIONS = Set.of("png", "jpg", "jpeg", "gif", "bmp");
 
-    private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("capecanvas");
+    private static final Path DIR = FMLPaths.CONFIGDIR.get().resolve("capecanvas");
     private static final Path CAPES = DIR.resolve("capes");
     private static final Path SELECTED = DIR.resolve("selected.txt");
 

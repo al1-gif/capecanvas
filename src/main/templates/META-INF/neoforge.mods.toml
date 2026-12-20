@@ -1,0 +1,40 @@
+license="${mod_license}"
+issueTrackerURL="https://github.com/al1-gif/capecanvas/issues"
+
+[[mods]] #mandatory
+
+modId="${mod_id}" #mandatory
+
+version="${mod_version}" #mandatory
+
+displayName="${mod_name}" #mandatory
+
+authors="Shuuphe"
+
+displayURL="https://github.com/al1-gif/capecanvas"
+
+iconFile="assets/capecanvas/icon.png"
+
+description='''
+A client-side mod that lets u wear any image u want as your cape. Download capes/images from the internet.
+'''
+
+[[mixins]]
+config="${mod_id}.client.mixins.json"
+
+#[[accessTransformers]]
+#file="META-INF/accesstransformer.cfg"
+
+[[dependencies.${mod_id}]] #optional
+    modId="neoforge" #mandatory
+    type="required" #mandatory
+    versionRange="[${neo_version},)" #mandatory
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="CLIENT"

@@ -2,15 +2,16 @@ package net.shuuphe.capecanvas.client.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Pose;
@@ -222,7 +223,7 @@ public class CapeSelectScreen extends Screen {
             menuFile = null;
             if (inMenu(event.x(), event.y())) {
                 if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                     deleteCape(target);
                 }
                 return true;
@@ -255,7 +256,7 @@ public class CapeSelectScreen extends Screen {
         }
         int cape = capeAt(event.x(), event.y());
         if (cape >= 0) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
             setIndex(cape);
             return true;
         }
@@ -379,7 +380,9 @@ public class CapeSelectScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         int w = this.width;
         int cx = w / 2;
 
@@ -400,9 +403,9 @@ public class CapeSelectScreen extends Screen {
         graphics.centeredText(this.font, "png, jpg, jpeg, gif and bmp file here", dropCx, dropCy + 3, WHITE);
 
         int halfW = modelHalfWidth();
-        drawPlayer(graphics, cx - halfW, BAR + 20, cx + halfW, equipY - 6, mouseX, mouseY, delta);
+        drawPlayer(graphics, cx - halfW, BAR + 20, cx + halfW, equipY - 6, mouseX, mouseY, graphics.partialTicks());
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
 
         drawGrid(graphics);
         drawScrollbar(graphics);
@@ -443,14 +446,14 @@ public class CapeSelectScreen extends Screen {
             graphics.fill(x + THUMB_W, y, x + THUMB_W + 1, y + THUMB_H, outline);
         }
 
-        CapeManager.Preview preview = CapeManager.getPreview(capeIndex);
+        Identifier preview = CapeManager.getPreview(capeIndex);
         if (preview == null) {
             return;
         }
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(0.5F, 0.5F);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, preview.id(), 0, 0, 0.0F, 0.0F, 60, 96, 60, 96);
+        graphics.blit(GuiPipeline.TEXTURED, preview, 0, 0, 0.0F, 0.0F, 60, 96, 60, 96);
         graphics.pose().popMatrix();
     }
 
@@ -472,11 +475,11 @@ public class CapeSelectScreen extends Screen {
         state.showRightPants = isShown(PlayerModelPart.RIGHT_PANTS_LEG);
         state.showCape = true;
 
-        CapeManager.Preview preview = CapeManager.getModelPreview();
+        Identifier preview = CapeManager.getModelPreview();
         PlayerSkin skin = skinLookup.get();
         ClientAsset.Texture cape = preview == null
                 ? null
-                : new ClientAsset.ResourceTexture(preview.id(), preview.id());
+                : new ClientAsset.ResourceTexture(preview, preview);
         state.skin = new PlayerSkin(skin.body(), cape, skin.elytra(), skin.model(), skin.secure());
 
         float centerX = (x0 + x1) / 2.0F;
